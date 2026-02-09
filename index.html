@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오사카 3박4일 여행 일정 🇯🇵</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --day1: #FF6B35;
+    --day2: #3A86FF;
+    --day3: #06D6A0;
+    --day4: #9B5DE5;
+    --bg-dark: #0F0F14;
+    --bg-card: #1A1A24;
+    --bg-card-hover: #22222F;
+    --text-primary: #F0EDE6;
+    --text-secondary: #8A8A9A;
+    --text-muted: #55556A;
+    --border: #2A2A3A;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans KR', sans-serif;
+    background: var(--bg-dark);
+    color: var(--text-primary);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* ── HEADER ── */
+  .header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 1000;
+    background: linear-gradient(180deg, var(--bg-dark) 60%, transparent);
+    padding: 12px 20px 24px;
+    pointer-events: none;
+  }
+  .header-inner {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .logo {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .logo span { color: var(--day1); }
+  .title-main {
+    font-size: 18px;
+    font-weight: 900;
+    background: linear-gradient(135deg, #FF6B35, #FFD166, #06D6A0, #3A86FF);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .date-badge {
+    margin-left: auto;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--bg-card);
+    padding: 4px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+
+  /* ── DAY TABS ── */
+  .day-tabs {
+    position: fixed;
+    top: 56px;
+    left: 0; right: 0;
+    z-index: 1000;
+    display: flex;
+    gap: 6px;
+    padding: 0 16px 12px;
+    background: linear-gradient(180deg, rgba(15,15,20,0.95) 50%, transparent);
+  }
+  .day-tab {
+    flex: 1;
+    padding: 10px 8px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-card);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .day-tab::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--tab-color);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .day-tab:hover { background: var(--bg-card-hover); }
+  .day-tab.active {
+    border-color: var(--tab-color);
+    background: var(--bg-card-hover);
+  }
+  .day-tab.active::before { opacity: 1; }
+  .day-tab .day-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--tab-color);
+    letter-spacing: 1px;
+  }
+  .day-tab .day-title {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ── MAP ── */
+  #map {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+  }
+
+  /* ── SIDEBAR / BOTTOM SHEET ── */
+  .sidebar {
+    position: fixed;
+    z-index: 900;
+    background: var(--bg-dark);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  /* Desktop */
+  @media (min-width: 769px) {
+    .sidebar {
+      top: 110px; left: 0;
+      width: 380px;
+      bottom: 0;
+      border-right: 1px solid var(--border);
+      padding: 16px 16px 120px;
+    }
+    #map { left: 380px; width: calc(100% - 380px); }
+    .day-tabs { left: 0; right: auto; width: 380px; }
+    .header { width: 380px; }
+    .mobile-handle { display: none; }
+  }
+
+  /* Mobile */
+  @media (max-width: 768px) {
+    .sidebar {
+      left: 0; right: 0;
+      bottom: 0;
+      max-height: 45vh;
+      border-top: 1px solid var(--border);
+      border-radius: 16px 16px 0 0;
+      padding: 6px 16px 100px;
+      transition: max-height 0.3s ease;
+    }
+    .sidebar.expanded { max-height: 75vh; }
+    .mobile-handle {
+      display: flex;
+      justify-content: center;
+      padding: 8px 0;
+      cursor: pointer;
+    }
+    .mobile-handle div {
+      width: 36px; height: 4px;
+      background: var(--text-muted);
+      border-radius: 4px;
+    }
+    .header { padding: 8px 12px 16px; }
+    .title-main { font-size: 15px; }
+    .day-tabs { top: 46px; padding: 0 10px 8px; gap: 4px; }
+    .day-tab { padding: 8px 4px; }
+    .day-tab .day-title { font-size: 10px; }
+  }
+
+  /* ── STOPS ── */
+  .day-narrative {
+    font-size: 12px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+    padding: 12px 14px;
+    background: var(--bg-card);
+    border-radius: 10px;
+    border-left: 3px solid var(--tab-color);
+    margin-bottom: 16px;
+  }
+
+  .stop-card {
+    display: flex;
+    gap: 12px;
+    padding: 14px;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    position: relative;
+    border: 1px solid transparent;
+  }
+  .stop-card:hover {
+    background: var(--bg-card);
+    border-color: var(--border);
+  }
+  .stop-card.active-stop {
+    background: var(--bg-card-hover);
+    border-color: var(--tab-color);
+  }
+
+  .stop-index {
+    flex-shrink: 0;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--tab-color);
+    position: relative;
+  }
+
+  .stop-connector {
+    position: absolute;
+    top: 46px; left: 30px;
+    width: 2px;
+    height: calc(100% - 20px);
+    background: var(--border);
+  }
+  .stop-card:last-child .stop-connector { display: none; }
+
+  .stop-info { flex: 1; min-width: 0; }
+  .stop-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 2px;
+  }
+  .stop-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--tab-color);
+    margin-bottom: 4px;
+  }
+  .stop-notes {
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+  }
+  .stop-tags {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  .stop-tag {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+  }
+
+  /* ── CUSTOM MARKERS ── */
+  .custom-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: white;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    border: 2.5px solid white;
+    transition: transform 0.2s;
+  }
+  .custom-marker:hover { transform: scale(1.2); }
+
+  .leaflet-popup-content-wrapper {
+    background: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border-radius: 10px !important;
+    border: 1px solid var(--border) !important;
+    box-shadow: var(--shadow) !important;
+  }
+  .leaflet-popup-tip { background: var(--bg-card) !important; }
+  .leaflet-popup-content {
+    margin: 12px 14px !important;
+    font-family: 'Noto Sans KR', sans-serif !important;
+    font-size: 13px !important;
+    line-height: 1.6 !important;
+  }
+  .popup-title {
+    font-weight: 700;
+    font-size: 14px;
+    margin-bottom: 4px;
+  }
+  .popup-time {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+  .popup-notes { color: var(--text-secondary); font-size: 12px; }
+
+  /* ── LEGEND (bottom-right) ── */
+  .map-legend {
+    position: fixed;
+    bottom: 16px; right: 16px;
+    z-index: 800;
+    display: flex;
+    gap: 8px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--text-muted);
+    background: rgba(15,15,20,0.8);
+    padding: 4px 8px;
+    border-radius: 6px;
+    backdrop-filter: blur(8px);
+  }
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  @media (max-width: 768px) {
+    .map-legend { bottom: auto; top: 104px; right: 8px; flex-direction: column; }
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeSlideUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .stop-card {
+    animation: fadeSlideUp 0.35s ease forwards;
+    opacity: 0;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-inner">
+    <div>
+      <div class="logo">🇯🇵 <span>OSAKA</span> TRIP</div>
+      <div class="title-main">오사카 3박4일 여행 일정</div>
+    </div>
+    <div class="date-badge">2025.02.16 — 02.19</div>
+  </div>
+</div>
+
+<!-- DAY TABS -->
+<div class="day-tabs" id="dayTabs"></div>
+
+<!-- MAP -->
+<div id="map"></div>
+
+<!-- SIDEBAR -->
+<div class="sidebar" id="sidebar">
+  <div class="mobile-handle" onclick="toggleSidebar()"><div></div></div>
+  <div id="stopsList"></div>
+</div>
+
+<!-- LEGEND -->
+<div class="map-legend" id="legend"></div>
+
+<script>
+// ──────────────────────────────────────
+// DATA
+// ──────────────────────────────────────
+const DAYS = [
+  {
+    id: 1,
+    color: '#FF6B35',
+    date: '2/16 (일)',
+    label: 'DAY 1',
+    title: '도착 → 난바 탐방',
+    narrative: '✈️ 간사이공항 도착 후 다이니치 숙소에 짐을 풀고, 오후에 난바로 이동해 스시·쇼핑·간식을 즐기는 날. ※와규이다텐 월요일 휴무 → 내일로!',
+    stops: [
+      { name: '간사이공항 제2터미널', lat: 34.4376902, lng: 135.2325318, time: '10:00', notes: '10:00 도착 → 셔틀버스로 T1 이동 → 난카이or JR로 난바행', tags: ['공항'] },
+      { name: '다이니치역 (숙소)', lat: 34.7493771, lng: 135.5782682, time: '11:30', notes: '타니마치선 종점. 짐 풀고 가벼운 차림으로 출발! 이온몰에서 간단한 쇼핑 가능', tags: ['숙소'] },
+      { name: '🍣 스시사카바 사시스', lat: 34.6670162, lng: 135.5051444, time: '12:30', notes: '난바워크 남쪽. 신선한 스시가 가성비 최고! 줄이 길 수 있으니 11시 전 도착 추천', tags: ['식당','스시'] },
+      { name: '🎰 #C-pla ekimo난바점', lat: 34.6672657, lng: 135.5006804, time: '13:45', notes: '난바역 지하 ekimo 내 위치. 소규모지만 접근성 좋음', tags: ['가챠'] },
+      { name: '🛒 에디온 난바본점', lat: 34.665667, lng: 135.501798, time: '14:15', notes: '가전·피규어·장난감·가챠코너 풍부! GashaCoco 가챠코너도 있음. 위층 라멘거리도 추천', tags: ['쇼핑','가챠'] },
+      { name: '🍰 리쿠로 오지상 난바본점', lat: 34.666127, lng: 135.501566, time: '15:30', notes: '오사카 명물 치즈케이크! 갓 구운 따끈한 케이크 바로 구매. ¥1,065/개', tags: ['간식'] },
+      { name: '🛍️ 신사이바시스지 상점가', lat: 34.670867, lng: 135.5013862, time: '16:00', notes: '지붕 있는 아케이드 쇼핑가. 드럭스토어·의류·기념품 쇼핑의 천국', tags: ['쇼핑'] },
+      { name: '🍲 스키야키 호쿠토 GEMS난바', lat: 34.6661734, lng: 135.5006831, time: '18:00', notes: '평점 4.7! 아와쿠로 와규 스키야키 추천. 7F 전망 좋음. 예약 권장!', tags: ['식당','스키야키'] },
+      { name: '🌙 도톤보리 야경', lat: 34.6687234, lng: 135.5012971, time: '19:45', notes: '글리코 간판·네온사인 야경 감상. 에비스바시 다리에서 인증샷!', tags: ['관광','야경'] }
+    ]
+  },
+  {
+    id: 2,
+    color: '#3A86FF',
+    date: '2/17 (월)',
+    label: 'DAY 2',
+    title: '난바·신사이바시 집중',
+    narrative: '🥩 와규이다텐 런치 → 포켓몬센터·가챠샵 쇼핑 → 구로몬시장 → 호젠지요코초 산책 → 타치스시마구로 저녁의 풀코스!',
+    stops: [
+      { name: '다이니치역 출발', lat: 34.7493771, lng: 135.5782682, time: '09:30', notes: '타니마치선으로 난바까지 약 30분', tags: ['숙소'] },
+      { name: '🥩 와규이다텐 (런치)', lat: 34.6677597, lng: 135.5010546, time: '10:30', notes: '⚠️ 런치 티켓 10:40 배부 시작! 10:30 전 도착 필수. 오사카타타키쥬 & 와규로스트비프쥬 추천', tags: ['식당','와규'] },
+      { name: '🍳 무구니 MUGUNI', lat: 34.6705736, lng: 135.4992688, time: '13:30', notes: '고베규·쿠로게와규 오모라이스 맛집! 번호표 받고 시간 맞춰 재방문. 런치 11~15시', tags: ['식당','오모라이스'] },
+      { name: '🎮 포켓몬센터 오사카DX', lat: 34.6731719, lng: 135.5007545, time: '14:45', notes: '다이마루 심사이바시 9층. 오사카 한정 굿즈 & 셰프피카츄 인형 인기! 포켓몬카페도 옆에', tags: ['쇼핑','포켓몬'] },
+      { name: '🎰 GashaCoco 신사이바시 BIGSTEP', lat: 34.6722786, lng: 135.4987532, time: '15:45', notes: 'BIGSTEP 1F. 다양한 가챠 머신. 겐신임팩트 굿즈샵도 같은 건물', tags: ['가챠'] },
+      { name: '🎰 #C-pla+ 신사이바시스지점', lat: 34.6708068, lng: 135.5012619, time: '16:20', notes: '대형 가챠 전문점! 2층에 럭키드로우도 있음. 23시까지 영업', tags: ['가챠'] },
+      { name: '🐟 구로몬시장', lat: 34.6653529, lng: 135.5062406, time: '17:00', notes: '오사카의 부엌! 신선한 해산물·과일·다코야키 간식 먹으며 구경', tags: ['관광','간식'] },
+      { name: '⛩️ 호젠지 요코초', lat: 34.6681187, lng: 135.5026104, time: '18:00', notes: '이끼 낀 부동명왕에 물 붓기! 도톤보리 바로 옆 골목인데 분위기 완전 다름', tags: ['관광'] },
+      { name: '🍣 타치스시 마구로잇테츠 (저녁)', lat: 34.6676315, lng: 135.5034788, time: '18:30', notes: '스탠딩 스시 바. 참치 3종 세트 필수! 가성비 최강. 저녁 17:30~', tags: ['식당','스시'] },
+      { name: '🌙 도톤보리 산책', lat: 34.6687234, lng: 135.5012971, time: '19:30', notes: '저녁 식사 후 야경 감상하며 산책. 다코야키·크레페 등 간식 즐기기', tags: ['관광','야경'] }
+    ]
+  },
+  {
+    id: 3,
+    color: '#06D6A0',
+    date: '2/18 (화)',
+    label: 'DAY 3',
+    title: '오사카성 → 덴노지 → 도톤보리',
+    narrative: '🏯 오사카성 관광 후 덴노지 공원·동물원·미술관을 둘러보고, 저녁에 도톤보리에서 마무리! 동생가족이 힘들면 난바로 먼저 이동해 쉬는 분리 동선도 가능.',
+    stops: [
+      { name: '다이니치역 출발', lat: 34.7493771, lng: 135.5782682, time: '08:30', notes: '타니마치선 → 타니마치4초메역 하차 (약 25분)', tags: ['숙소'] },
+      { name: '🏯 오사카성', lat: 34.6872571, lng: 135.5258546, time: '09:00', notes: '천수각 입장 9시~. 8층 전망대에서 오사카 시내 조망! 공원 산책도 여유롭게', tags: ['관광','필수'] },
+      { name: '🌳 오사카성 공원 (피크닉 점심)', lat: 34.6855, lng: 135.5265, time: '11:00', notes: '공원 벤치에서 편의점 도시락이나 샌드위치로 여유로운 점심. 차 한잔 즐기기', tags: ['식사','공원'] },
+      { name: '🐘 덴노지 동물원', lat: 34.6510957, lng: 135.5084344, time: '13:00', notes: '입장료 ¥500. 아이들과 함께 좋은 곳! ※별도동선: 힘들면 여기서 난바로 이동', tags: ['관광','가족'] },
+      { name: '🎨 오사카시립미술관', lat: 34.650116, lng: 135.5103522, time: '14:45', notes: '동물원 바로 옆 덴노지공원 내. 동양미술·불교조각 소장품 풍부', tags: ['관광','미술'] },
+      { name: '🗼 신세카이·쓰텐카쿠 (여유 시)', lat: 34.6524992, lng: 135.5063058, time: '16:00', notes: '덴노지에서 도보 10분. 레트로 분위기 & 쿠시카츠 거리! 시간 여유 시 추천', tags: ['관광'] },
+      { name: '🌙 도톤보리 (저녁식사 & 야경)', lat: 34.6687234, lng: 135.5012971, time: '17:30', notes: '저녁은 도톤보리 주변 맛집에서! 야경 감상 & 마지막 밤 쇼핑', tags: ['식당','야경'] },
+      { name: '🍰 리쿠로 오지상 (선물용)', lat: 34.666127, lng: 135.501566, time: '19:00', notes: '선물용 치즈케이크 추가 구매! 9시~20시 영업', tags: ['간식','선물'] }
+    ]
+  },
+  {
+    id: 4,
+    color: '#9B5DE5',
+    date: '2/19 (수)',
+    label: 'DAY 4',
+    title: '귀국 ✈️',
+    narrative: '✈️ 새벽 지하철로 이동해 간사이공항 도착. 10:50 비행기! 여유 있게 공항에 도착합시다.',
+    stops: [
+      { name: '다이니치역 (새벽 출발)', lat: 34.7493771, lng: 135.5782682, time: '06:00', notes: '첫차 약 5:30~6시. 난바 환승 → 난카이 또는 JR로 간사이공항행. 약 1.5~2시간 소요', tags: ['숙소'] },
+      { name: '간사이공항 제2터미널', lat: 34.4376902, lng: 135.2325318, time: '07:30', notes: 'T1 도착 후 셔틀버스로 T2 이동 (약 10분). 8시 전 도착 목표! 10:50 출발 ✈️ → 12:50 인천 T1', tags: ['공항'] }
+    ]
+  }
+];
+
+// ──────────────────────────────────────
+// INIT MAP
+// ──────────────────────────────────────
+const map = L.map('map', {
+  center: [34.67, 135.50],
+  zoom: 14,
+  zoomControl: false
+});
+
+L.control.zoom({ position: 'topright' }).addTo(map);
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '&copy; <a href="https://carto.com/">CARTO</a> &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>',
+  maxZoom: 19
+}).addTo(map);
+
+// ──────────────────────────────────────
+// STATE
+// ──────────────────────────────────────
+let currentDay = 1;
+let markers = [];
+let polylines = [];
+let activeStopIdx = null;
+
+// ──────────────────────────────────────
+// RENDER TABS
+// ──────────────────────────────────────
+function renderTabs() {
+  const container = document.getElementById('dayTabs');
+  container.innerHTML = DAYS.map(d => `
+    <div class="day-tab ${d.id === currentDay ? 'active' : ''}"
+         style="--tab-color: ${d.color}"
+         onclick="switchDay(${d.id})">
+      <div class="day-num">${d.label}</div>
+      <div class="day-title">${d.date} ${d.title.split('→')[0].trim()}</div>
+    </div>
+  `).join('');
+}
+
+// ──────────────────────────────────────
+// RENDER STOPS LIST
+// ──────────────────────────────────────
+function renderStops() {
+  const day = DAYS.find(d => d.id === currentDay);
+  const container = document.getElementById('stopsList');
+
+  const stopsHTML = day.stops.map((s, i) => `
+    <div class="stop-card" id="stop-${i}" onclick="focusStop(${i})"
+         style="--tab-color: ${day.color}; animation-delay: ${i * 0.06}s">
+      <div style="position:relative">
+        <div class="stop-index" style="background:${day.color}">${i + 1}</div>
+        ${i < day.stops.length - 1 ? '<div class="stop-connector"></div>' : ''}
+      </div>
+      <div class="stop-info">
+        <div class="stop-time" style="color:${day.color}">${s.time}</div>
+        <div class="stop-name">${s.name}</div>
+        <div class="stop-notes">${s.notes}</div>
+        <div class="stop-tags">
+          ${s.tags.map(t => `<span class="stop-tag">${t}</span>`).join('')}
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  container.innerHTML = `
+    <div class="day-narrative" style="--tab-color: ${day.color}; border-left-color: ${day.color}">
+      ${day.narrative}
+    </div>
+    ${stopsHTML}
+  `;
+}
+
+// ──────────────────────────────────────
+// MAP MARKERS & ROUTES
+// ──────────────────────────────────────
+function renderMap() {
+  // Clear
+  markers.forEach(m => map.removeLayer(m));
+  polylines.forEach(p => map.removeLayer(p));
+  markers = [];
+  polylines = [];
+
+  const day = DAYS.find(d => d.id === currentDay);
+  const latlngs = [];
+
+  day.stops.forEach((s, i) => {
+    const size = 28;
+    const icon = L.divIcon({
+      className: '',
+      html: `<div class="custom-marker" style="width:${size}px;height:${size}px;background:${day.color}">${i + 1}</div>`,
+      iconSize: [size, size],
+      iconAnchor: [size/2, size/2],
+      popupAnchor: [0, -size/2 - 4]
+    });
+
+    const marker = L.marker([s.lat, s.lng], { icon })
+      .addTo(map)
+      .bindPopup(`
+        <div class="popup-title" style="color:${day.color}">${s.name}</div>
+        <div class="popup-time" style="color:${day.color}">⏰ ${s.time}</div>
+        <div class="popup-notes">${s.notes}</div>
+      `, { maxWidth: 260 });
+
+    marker.on('click', () => {
+      highlightStop(i);
+      const el = document.getElementById(`stop-${i}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    markers.push(marker);
+    latlngs.push([s.lat, s.lng]);
+  });
+
+  // Animated polyline
+  if (latlngs.length > 1) {
+    // Shadow line
+    const shadow = L.polyline(latlngs, {
+      color: day.color,
+      weight: 5,
+      opacity: 0.15,
+      smoothFactor: 1.5
+    }).addTo(map);
+    polylines.push(shadow);
+
+    // Main line
+    const line = L.polyline(latlngs, {
+      color: day.color,
+      weight: 3,
+      opacity: 0.8,
+      dashArray: '8 6',
+      smoothFactor: 1.5
+    }).addTo(map);
+    polylines.push(line);
+
+    // Animated dash
+    let offset = 0;
+    function animateDash() {
+      offset -= 0.5;
+      line.setStyle({ dashOffset: offset });
+      requestAnimationFrame(animateDash);
+    }
+    animateDash();
+  }
+
+  // Fit bounds
+  if (latlngs.length > 0) {
+    const bounds = L.latLngBounds(latlngs);
+    const isMobile = window.innerWidth <= 768;
+    map.fitBounds(bounds, {
+      padding: isMobile ? [60, 40] : [80, 60],
+      maxZoom: 15,
+      animate: true
+    });
+  }
+}
+
+// ──────────────────────────────────────
+// INTERACTIONS
+// ──────────────────────────────────────
+function switchDay(dayId) {
+  currentDay = dayId;
+  activeStopIdx = null;
+  renderTabs();
+  renderStops();
+  renderMap();
+}
+
+function focusStop(idx) {
+  const day = DAYS.find(d => d.id === currentDay);
+  const s = day.stops[idx];
+  map.setView([s.lat, s.lng], 16, { animate: true });
+  markers[idx].openPopup();
+  highlightStop(idx);
+}
+
+function highlightStop(idx) {
+  document.querySelectorAll('.stop-card').forEach((el, i) => {
+    el.classList.toggle('active-stop', i === idx);
+  });
+  activeStopIdx = idx;
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('expanded');
+}
+
+// ──────────────────────────────────────
+// LEGEND
+// ──────────────────────────────────────
+function renderLegend() {
+  document.getElementById('legend').innerHTML = DAYS.map(d => `
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${d.color}"></div>
+      ${d.label}
+    </div>
+  `).join('');
+}
+
+// ──────────────────────────────────────
+// INIT
+// ──────────────────────────────────────
+renderTabs();
+renderStops();
+renderMap();
+renderLegend();
+</script>
+</body>
+</html>
